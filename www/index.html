@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="hi-Latn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>FitStart: Gym & Home</title>
+<style>
+/* one column, big thumb targets, tabs at bottom; green = work, amber = rest */
+:root{--bg:#f3f6f4;--card:#fff;--fg:#14211b;--mut:#5b6b63;--line:#d6dfda;--go:#0f7a4d;--onGo:#fff;--rest:#a35c00}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1713;--card:#18231d;--fg:#e8f0eb;--mut:#9bb0a4;--line:#2c3b33;--go:#4cd394;--onGo:#072417;--rest:#f0b35a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1713;--card:#18231d;--fg:#e8f0eb;--mut:#9bb0a4;--line:#2c3b33;--go:#4cd394;--onGo:#072417;--rest:#f0b35a;color-scheme:dark}
+*{box-sizing:border-box}body{background:var(--bg);color:var(--fg);font:16px/1.45 system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding-block:20px 100px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1{margin:0 0 14px;font-size:26px}h2{font-size:18px;margin:0 0 4px}p{margin:4px 0}.mut{color:var(--mut);font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+button,input,select,textarea{font:inherit;color:inherit;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:10px 14px}
+input,select,textarea{width:100%;margin:4px 0 10px}
+button{cursor:pointer}.go{background:var(--go);color:var(--onGo);border-color:var(--go);font-weight:700}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+label.ck{display:flex;gap:10px;align-items:center;padding:6px 0}label.ck input{width:auto;margin:0}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px))}
+nav button{flex:1;border:0;padding:10px 2px;font-size:13px;color:var(--mut)}nav button[aria-current=true]{color:var(--go);font-weight:700}
+#player{text-align:center}#time{font-size:72px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--go);line-height:1.1}
+#player.rest #time,#player.rest #phase{color:var(--rest)}
+.bars{display:flex;gap:6px;align-items:flex-end;height:110px}.bars div{flex:1;text-align:center;font-size:11px;color:var(--mut)}.bars i{display:block;background:var(--go);border-radius:4px 4px 0 0}
+#modes{display:flex;gap:8px;margin-bottom:12px}#modes button{flex:1}#modes [aria-pressed=true]{background:var(--go);color:var(--onGo);font-weight:700}
+.fig{width:100%;max-width:300px;display:block;margin:8px auto}button.ex{width:100%;text-align:left;margin-top:6px;font-size:14px}ul{text-align:left;margin:4px 0;padding-left:20px;font-size:14px}
+:root{padding-top:env(safe-area-inset-top,0px)}body{margin:0}[hidden]{display:none!important}</style></head><body>
+
+<main><h1>FitStart: Gym & Home</h1><div id="modes"></div><div id="view"></div></main>
+<nav id="nav"></nav>
+<script>
+/* poses: head, shoulder, hip, elbow, hand, knee, foot [, knee2, foot2, elbow2, hand2] */
+const STAND="100,30 100,48 100,90 102,70 104,90 101,118 100,146";
+const SQ="112,56 104,72 80,108 126,80 146,78 118,112 100,146";
+const PU="152,76 138,86 88,112";
+const F={ /* [poseA, poseB, props, cues, frontView] */
+"Marching in place":[STAND+" 101,118 100,146 98,70 96,90","100,30 100,48 100,90 90,68 98,82 130,90 128,118 101,118 100,146 112,66 124,54","",["Seedhe khade raho","Ghutna kamar tak uthao","Ulta haath saath me chalao"]],
+"Jumping jacks":["100,30 100,48 100,90 84,70 80,92 94,118 92,146","100,28 100,46 100,88 72,32 90,10 80,114 64,144","",["Panjo par halke se land karo","Ghutne thode mude rakho","Haath sar ke upar tak"],1],
+"Bodyweight squats":[STAND,SQ,"",["Pair shoulder jitne khule","Kulhe peeche le jao, chest upar","Edi zameen par, ghutne panjo ki line me"]],
+"Wall push-ups":["112,40 106,56 88,96 126,66 150,58 78,120 68,146","136,48 128,62 102,98 118,86 150,58 88,122 68,146","<path d='M156 10V148'/>",["Sar se edi tak ek seedhi line","Chest deewar ki taraf lao","Kohni 45 degree par"]],
+"Knee push-ups":["148,86 134,98 92,122 136,122 138,146 62,144 38,128","152,116 138,124 94,134 114,120 138,146 62,144 38,128","",["Ghutne se sar tak seedhi line","Kamar mat jhukao","Chest floor ke paas tak"]],
+"Glute bridge":["34,138 52,140 98,140 72,144 94,144 124,112 134,146","34,138 52,140 94,112 72,144 94,144 130,106 134,146","",["Edi se zor lagao","Upar kulhe squeeze karo","Kamar ko zyada mat modo"]],
+"Reverse lunges":[STAND+" 99,118 100,146","104,54 104,72 102,112 104,92 106,110 128,116 128,146 82,142 56,140","",["Ek pair peeche rakho","Dono ghutne lagbhag 90 degree","Upar ka shareer seedha"]],
+"Plank":["160,96 144,104 92,116 146,140 170,142 66,128 40,142","160,97 144,105 92,117 146,140 170,142 66,129 40,142","",["Kohni shoulder ke neeche","Pet tight, kulhe na upar na neeche","Saans rokna nahi"]],
+"Knee plank":["156,94 140,102 96,122 142,140 166,142 66,144 42,128","156,95 140,103 96,123 142,140 166,142 66,144 42,128","",["Kohni shoulder ke neeche","Ghutne se sar tak seedha","Saans chalti rahe"]],
+"Bird dog":["154,88 138,96 92,100 138,122 138,146 92,144 66,144","154,88 138,96 92,100 164,90 188,86 66,98 40,96 92,144 66,144 138,122 138,146","",["Ulta haath aur pair seedha","Kamar flat rakho","Dheere, bina hile"]],
+"Dead bug":["40,138 58,140 102,140 58,116 58,94 102,112 128,112 102,112 128,112 58,116 58,94","40,138 58,140 102,140 40,122 20,120 132,134 164,134 102,112 128,112 58,116 58,94","",["Kamar floor se chipki rahe","Ulta haath aur pair neeche","Dheere wapas aao"]],
+"Calf raises":[STAND,"100,20 100,38 100,80 102,60 104,80 101,108 100,136 103,146 103,146","",["Panjo par upar utho","Upar 1 second ruko","Dheere neeche aao"]],
+"Superman":["40,130 56,138 100,142 36,140 16,142 130,143 162,144","38,108 54,120 100,142 34,116 14,108 130,136 160,122","",["Pet ke bal leto","Haath aur pair halka sa uthao","Gardan seedhi, jhatka nahi"]],
+"High knees":["100,30 100,48 100,90 90,68 98,82 134,88 128,116 101,118 100,146 112,66 124,54","100,30 100,48 100,90 112,66 124,54 101,118 100,146 134,88 128,116 90,68 98,82","",["Ghutne kamar tak","Panjo par raho","Pet tight"]],
+"Mountain climbers":["160,78 146,90 100,108 146,118 146,146 124,122 112,144 70,128 44,144","160,78 146,90 100,108 146,118 146,146 70,128 44,144 124,122 112,144","",["Haath shoulder ke neeche","Ghutne baari baari chest ki taraf","Kulhe zyada upar nahi"]],
+"Cat-cow stretch":["156,110 138,96 92,100 138,122 138,146 92,144 66,144","154,78 138,100 92,102 138,123 138,146 92,144 66,144","",["Saans chhodte hue peeth gol karo","Saans lete hue chest upar","Dheere chalo"]],
+"Hamstring stretch":["90,62 92,80 94,132 108,104 120,124 128,134 164,144","124,84 116,98 94,132 138,114 160,130 128,134 164,144","",["Pair lagbhag seedha","Kamar se aage jhuko","Khichav ho, dard nahi"]],
+"Treadmill walk":["104,30 102,48 98,90 116,66 130,70 122,114 134,140 88,118 70,138 90,68 92,88","104,30 102,48 98,90 90,68 92,88 88,118 70,138 122,114 134,140 116,66 130,70","<path d='M46 148H160M150 148L162 66H142'/>",["Seedha chalo, neeche mat dekho","Shuru me dheemi speed","Handle par latko mat"]],
+"Exercise bike":["126,40 116,54 88,92 134,70 150,74 124,96 112,128 104,116 96,140","126,40 116,54 88,92 134,70 150,74 110,112 100,142 122,100 118,126","<circle cx='106' cy='128' r='16'/><path d='M76 96H98M88 96L106 128L150 74M76 148H150M106 128V148'/>",["Seat kulhe ki height par","Neeche pair halka muda","Peeth relaxed, seedhi"]],
+"Leg press":["42,62 52,76 76,122 66,100 80,118 80,84 122,98","42,62 52,76 76,122 66,100 80,118 110,100 146,78","<path d='M36 70L66 130H92'/>|foot",["Peeth aur kulhe seat se chipke","Ghutne poore lock mat karo","Dheere wapas lao"]],
+"Goblet squat":[STAND.replace("102,70 104,90","112,70 114,56"),"112,56 104,72 80,108 112,96 120,80 118,112 100,146","|db",["Dumbbell chest ke paas","Kulhe neeche-peeche","Ghutne andar mat girne do"]],
+"Chest press machine":["70,44 72,62 76,112 64,86 90,76 112,112 112,146","70,44 72,62 76,112 98,70 124,66 112,112 112,146","<path d='M62 52L66 118H92M80 118V148'/>|db",["Handle chest ki height par","Kandhe peeche, seat se lage","Kohni lock mat karo"]],
+"Dumbbell bench press":["46,104 64,108 108,110 78,126 76,100 134,110 138,146","46,104 64,108 108,110 66,82 68,56 134,110 138,146","<path d='M38 118H114M52 118V148M100 118V148'/>|db",["Pair zameen par","Dumbbell chest ke upar le jao","Kalai seedhi"]],
+"Lat pulldown":["100,48 98,66 92,112 114,46 120,20 124,112 124,146","96,48 96,66 92,112 80,88 108,66 124,112 124,146","<path d='M76 118H108M92 118V148M120 4H150V148'/>|cable:120,4",["Chest thoda upar","Bar chest ke upar tak khincho","Jhatke se peeche mat jhuko"]],
+"Seated cable row":["84,52 84,70 84,118 106,88 130,92 116,106 146,128","78,52 80,70 84,118 58,94 88,94 116,106 146,128","<path d='M68 124H100M84 124V148M150 112V140M170 148V96'/>|cable:170,96",["Peeth seedhi","Kohni peeche, pet ke paas","Kandhe ke blades jodo"]],
+"Dumbbell shoulder press":["100,30 100,48 100,90 74,62 74,38 93,118 91,146","100,30 100,48 100,90 80,26 86,4 93,118 91,146","|db",["Pet tight, kamar seedhi","Seedha upar dabao","Neeche kaan ki height tak"],1],
+"Dumbbell curl":[STAND,"100,30 100,48 100,90 102,70 116,54 101,118 100,146","|db",["Kohni shareer ke paas","Jhoolna nahi","Dheere neeche lao"]],
+"Triceps pushdown":["104,32 102,50 98,92 106,72 126,62 101,119 98,146","104,32 102,50 98,92 106,72 112,94 101,119 98,146","<path d='M130 4H156V148'/>|cable:130,4",["Kohni ek jagah fix","Sirf forearm neeche dabao","Peeth seedhi"]],
+"Romanian deadlift":[STAND,"140,62 124,70 78,94 124,92 122,114 98,118 100,146","|db",["Ghutne halke mude","Kulhe peeche, peeth flat","Dumbbell pairon ke paas"]]};
+const PT=s=>s.split(" ").map(p=>p.split(",").map(Number));
+function svgFig(name,t,g){const d=F[name];if(!d)return"";const A=PT(d[0]),B=PT(d[1]),n=Math.max(A.length,B.length);
+ const fill=(P)=>[...Array(n)].map((_,i)=>P[i]||P[[0,1,2,3,4,5,6,5,6,3,4][i]]);
+ const a=fill(A),b=fill(B),P=a.map((p,i)=>[p[0]+(b[i][0]-p[0])*t,p[1]+(b[i][1]-p[1])*t]);
+ while(P.length<11)P.push(P[[5,6,3,4][P.length-7]]);
+ let[h,s,p,e,w,k,f,k2,f2,e2,w2]=P;const front=d[4],fem=g==="f";
+ const L=(pts,c,wd)=>`<polyline points="${pts.map(q=>q.join(",")).join(" ")}" fill="none" stroke="${c}" stroke-width="${wd}" stroke-linecap="round" stroke-linejoin="round"/>`;
+ const mx=q=>[200-q[0],q[1]];
+ let s2=s,p2=p,sL=s,pL=p;
+ if(front){const sw=fem?9:13,hw=fem?9:7;sL=[s[0]-sw,s[1]+2];s2=mx(sL);pL=[p[0]-hw,p[1]];p2=mx(pL);k2=mx(k);f2=mx(f);e2=mx(e);w2=mx(w)}
+ const skin="#d99a73",top=fem?"#d6457a":"#2f6fd0",bot="#34405a",hair="#2b201c",limb=fem?8:10;
+ const leg=(hp,kn,ft,o)=>`<g opacity="${o}">${L([hp,kn,ft],skin,limb)}${L([hp,fem?kn:[(hp[0]+kn[0])/2,(hp[1]+kn[1])/2]],bot,limb+4)}<circle cx="${ft[0]}" cy="${ft[1]}" r="5" fill="${hair}"/></g>`;
+ const arm=(sh,el,hd,o)=>`<g opacity="${o}">${L([sh,el,hd],skin,limb-2)}${L([sh,[(sh[0]+el[0])/2,(sh[1]+el[1])/2]],top,limb+1)}</g>`;
+ const[prop,kind=""]=(d[2]||"").split("|");
+ let o=`<g fill="none" stroke="currentColor" stroke-width="3" opacity=".35"><path d="M8 153H192"/>${prop}</g>`;
+ if(kind.startsWith("cable:")){const c=kind.slice(6).split(",").map(Number);o+=L([c,w],"#888",2)}
+ if(kind==="foot")o+=L([[f[0]-8,f[1]-18],[f[0]+10,f[1]+16]],"#888",6);
+ o+=leg(front?p2:p,k2,f2,front?1:.55)+arm(front?s2:s,e2,w2,front?1:.55);
+ o+=front?`<polygon points="${[sL,s2,p2,pL].map(q=>q.join(",")).join(" ")}" fill="${top}" stroke="${top}" stroke-width="8" stroke-linejoin="round"/>`:L([s,p],top,fem?15:19);
+ o+=leg(front?pL:p,k,f,1);
+ const hair2=fem?`<circle cx="${h[0]-(front?0:11)}" cy="${h[1]-(front?11:1)}" r="6" fill="${hair}"/>`:"";
+ o+=L([s,h],skin,7)+hair2+`<circle cx="${h[0]}" cy="${h[1]}" r="11" fill="${skin}"/><path d="M${h[0]-11} ${h[1]}a11 11 0 0 1 22 ${fem?0:-4}q-11 -7 -22 4z" fill="${hair}"/>`;
+ o+=arm(front?sL:s,e,w,1);
+ if(kind==="db")for(const q of front?[w,w2]:[w])o+=`<rect x="${q[0]-9}" y="${q[1]-5}" width="18" height="10" rx="3" fill="#777"/>`;
+ return o}
+
+const HOME=Object.keys(F).slice(0,17),GYM=Object.keys(F).slice(17),CARDIO=["Treadmill walk","Exercise bike"];
+const $=s=>document.querySelector(s),view=$("#view");
+const el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e};
+const btn=(t,f,c="")=>el("button",{textContent:t,onclick:f,className:c});
+let S={routines:[],logs:[],p:null,mode:"gym"},tab="plan",doc=null,sample=null,aiPlan=null,aiMsg="",run=null,tick=null,open=null,note="";
+const merge=c=>{S={routines:c.routines||[],logs:c.logs||[],p:c.p||null,mode:c.mode==="home"?"home":"gym"}};
+try{const x=JSON.parse(localStorage.getItem("gg"));if(x&&x.logs)merge(x)}catch(e){}
+let chain=Promise.resolve();
+function save(){try{localStorage.setItem("gg",JSON.stringify(S))}catch(e){}
+ if(doc){const d=JSON.parse(JSON.stringify(S));chain=chain.then(()=>doc.set(d)).catch(()=>{})}}
+const gen=()=>S.p?.g||"m",isGym=()=>S.mode==="gym";
+function fig(n){const x=document.createElementNS("http://www.w3.org/2000/svg","svg");x.setAttribute("viewBox","0 -6 200 164");x.setAttribute("class","fig");x.setAttribute("role","img");x.setAttribute("aria-label",n+" ka form");x.dataset.ex=n;x.innerHTML=svgFig(n,0,gen());return x}
+function anim(ms){const u=(ms%2600)/2600,t=matchMedia("(prefers-reduced-motion:reduce)").matches?(u<.5?0:1):(1-Math.cos(u*2*Math.PI))/2;
+ document.querySelectorAll("svg[data-ex]").forEach(x=>x.innerHTML=svgFig(x.dataset.ex,t,gen()));requestAnimationFrame(anim)}
+const demo=n=>el("div",{},fig(n),el("ul",{},...F[n][3].map(c=>el("li",{textContent:c}))));
+function exRow(n,info){const key=info+n,wrap=el("div",{}),b=btn(`${n}${info?" · "+info:""}  ${open===key?"▲":"▼ form dekho"}`,()=>{open=open===key?null:key;render()},"ex");wrap.append(b);if(open===key)wrap.append(demo(n));return wrap}
+const reps=(r,n)=>CARDIO.includes(n)?`${r.cardio||8} min`:`${r.sets} × ${r.reps}`;
+const total=r=>r.gym?Math.max(1,Math.round(r.ex.reduce((a,n)=>a+(CARDIO.includes(n)?(r.cardio||8)*60:r.sets*(40+r.rest)),0)/60)):Math.max(1,Math.round(r.ex.length*r.rounds*(r.work+r.rest)/60));
+function card(r,extra=[]){return el("div",{className:"card"},el("h2",{textContent:r.name}),
+ el("p",{className:"mut",textContent:`~${total(r)} min · ${r.gym?`rest ${r.rest}s`:`${r.work}s kaam / ${r.rest}s rest · ${r.rounds} round`}`}),
+ ...r.ex.filter(n=>F[n]).map((n,i)=>exRow(n,r.gym?reps(r,n):"")),el("div",{className:"row"},btn("▶ Start",()=>start(r),"go"),...extra))}
+function field(label,node){return el("label",{},label,node)}
+function select(id,opts,val){const s=el("select",{id});opts.forEach(o=>{const[v,t]=Array.isArray(o)?o:[o,o];s.append(el("option",{value:v,textContent:t}))});s.value=val;return s}
+const bmiOf=p=>p.w/((p.h/100)**2);
+/* Indian adult BMI cut-offs: 18.5, 23, 25 */
+function plan(p){const b=bmiOf(p),band=b<18.5?0:b<23?1:b<25?2:3;
+ const label=["Kam wazan","Normal range","Thoda zyada","Zyada"][band];
+ const focus=["Strength par focus, cardio kam. Aaram aur khana poora rakho.","Strength aur cardio dono balanced.","Strength ke saath low-impact cardio.","Jodo par aaram wali shuruaat: koi jumping nahi, dheere badhao."][band];
+ const sets=band===3?2:3,cardio=[5,8,12,10][band],rest=[90,60,60,90][band];
+ const G=(name,ex)=>({name,gym:true,ex,sets,reps:band===0?"8-10":"10-12",rest,cardio});
+ const H=(name,ex)=>({name,ex,work:[30,30,30,20][band],rest:[30,20,20,30][band],rounds:band===3?2:band===0?2:3});
+ const days=isGym()?[G("Day A: Push + legs",["Treadmill walk","Leg press","Chest press machine","Dumbbell shoulder press","Triceps pushdown"]),
+  G("Day B: Pull + core",["Exercise bike","Lat pulldown","Seated cable row","Dumbbell curl","Romanian deadlift","Dead bug"]),
+  G("Day C: Full body",["Treadmill walk","Goblet squat","Dumbbell bench press","Seated cable row","Glute bridge"])]
+ :band===3?[H("Day A: Full body",["Marching in place","Wall push-ups","Glute bridge","Bird dog","Cat-cow stretch"]),H("Day B: Core",["Marching in place","Dead bug","Knee plank","Bird dog","Hamstring stretch"]),H("Day C: Legs",["Marching in place","Glute bridge","Calf raises","Wall push-ups","Hamstring stretch"])]
+ :[H("Day A: Full body",["Marching in place","Bodyweight squats","Knee push-ups","Glute bridge","Plank"]),H("Day B: Core",[band===2?"Marching in place":"Jumping jacks","Dead bug","Bird dog","Knee plank","Superman"]),H("Day C: Legs",["Marching in place","Bodyweight squats","Reverse lunges","Calf raises","Hamstring stretch"])];
+ return{b,label,focus,days}}
+function profile(){const p=S.p||{},g=select("g",[["m","Male"],["f","Female"]],p.g||"m"),h=el("input",{id:"h",type:"number",inputMode:"numeric",value:p.h||"",placeholder:"jaise 170"}),w=el("input",{id:"w",type:"number",inputMode:"decimal",value:p.w||"",placeholder:"jaise 68"}),msg=el("p",{className:"mut"});
+ return el("div",{className:"card"},el("h2",{textContent:"Apni details"}),field("Character",g),field("Height (cm)",h),field("Weight (kg)",w),msg,btn("Mera plan banao",()=>{const H=+h.value,W=+w.value;if(!(H>=120&&H<=220&&W>=30&&W<=200)){msg.textContent="Height 120-220 cm aur weight 30-200 kg ke beech likho.";return}S.p={g:g.value,h:H,w:W};save();tab="plan";open=null;render()},"go"))}
+const V={
+plan(){if(!S.p){view.append(profile());return}const P=plan(S.p);
+ view.append(el("div",{className:"card"},el("h2",{textContent:`BMI ${P.b.toFixed(1)} · ${P.label}`}),el("p",{textContent:P.focus}),
+ el("p",{className:"mut",textContent:"Hafte me 3 din, beech me ek din aaram. BMI sirf andaza hai (muscle aur umar nahi ginta). 18 se kam umar, pregnancy ya koi bimari/chot ho to pehle doctor ya trainer se poochho."+(isGym()?" Weight itna halka lo ki saare reps sahi form me ho jayein.":"")}),btn("Details badlo",()=>{S.p={...S.p,edit:true};render()})));
+ if(S.p.edit)view.append(profile());view.append(...P.days.map(d=>card(d)),el("div",{className:"card"},el("h2",{textContent:"Privacy"}),el("p",{className:"mut",textContent:"Ye app medical device nahi hai aur koi bimari diagnose ya ilaaj nahi karta. Aapki details, routines aur progress sirf is phone me save hote hain. Hum koi data collect ya share nahi karte. App uninstall karne par sab delete ho jata hai."})))},
+guide(){view.append(el("p",{className:"mut",textContent:"Exercise par tap karo, sahi form dekho."}),el("div",{className:"card"},...(isGym()?GYM:HOME).map(n=>exRow(n,""))))},
+mine(){S.routines.forEach((r,i)=>{if(!!r.gym!==isGym())return;view.append(card(r,[btn("Delete",e=>{if(e.target.textContent==="Delete"){e.target.textContent="Pakka delete?";return}S.routines.splice(i,1);save();render()})]))});
+ const name=el("input",{id:"n",placeholder:"Routine ka naam"}),a=select("a",isGym()?["2","3","4"]:["20","30","40"],isGym()?"3":"30"),c=select("c",isGym()?["8-10","10-12","12-15"]:["1","2","3","4"],isGym()?"10-12":"2");
+ const boxes=(isGym()?GYM:HOME).map(x=>el("label",{className:"ck"},el("input",{type:"checkbox",value:x}),x)),msg=el("p",{className:"mut"});
+ view.append(el("div",{className:"card"},el("h2",{textContent:"Naya routine"}),field("Naam",name),field(isGym()?"Sets":"Kaam (sec)",a),field(isGym()?"Reps":"Rounds",c),...boxes,msg,
+ btn("Save routine",()=>{const ex=boxes.map(b=>b.firstChild).filter(x=>x.checked).map(x=>x.value);if(!ex.length){msg.textContent="Kam se kam ek exercise chuno.";return}
+ const n=name.value.trim()||"Mera routine";S.routines.push(isGym()?{name:n,gym:true,ex,sets:+a.value,reps:c.value,rest:60,cardio:8}:{name:n,ex,work:+a.value,rest:20,rounds:+c.value});save();render()},"go")))},
+ai(){const t=el("textarea",{id:"t",rows:3,value:note,placeholder:"Goal ya dikkat. Jaise: ghutne me dard, 20 minute hi hain"});t.oninput=()=>note=t.value;
+ const b=btn("Plan banao",ask,"go");b.disabled=!sample||!S.p;
+ view.append(el("div",{className:"card"},el("h2",{textContent:"AI plan"}),field("Goal / notes",t),b,el("p",{className:"mut",textContent:aiMsg||(!S.p?"Pehle Plan tab me apni details bharo.":sample?"Ye medical advice nahi hai.":"AI abhi is view me available nahi hai.")})));
+ if(aiPlan&&!!aiPlan.gym===isGym())view.append(card(aiPlan,[btn("Save karo",e=>{S.routines.push(aiPlan);save();e.target.textContent="Saved";e.target.disabled=true})]))},
+log(){const day=d=>new Date(d).toDateString(),days=new Set(S.logs.map(l=>day(l.t)));let streak=0,d=new Date();if(!days.has(day(d)))d.setDate(d.getDate()-1);while(days.has(day(d))){streak++;d.setDate(d.getDate()-1)}
+ const week=[...Array(7)].map((_,i)=>{const x=new Date();x.setDate(x.getDate()-6+i);return{l:x.toLocaleDateString("en-IN",{weekday:"short"}),m:S.logs.filter(l=>day(l.t)===day(x)).reduce((a,l)=>a+l.min,0)}}),max=Math.max(1,...week.map(w=>w.m));
+ view.append(el("div",{className:"card"},el("h2",{textContent:`${streak} din ki streak`}),el("p",{className:"mut",textContent:`Total ${S.logs.length} workouts · neeche last 7 din ke minute`}),
+ el("div",{className:"bars"},...week.map(w=>{const bar=el("i");bar.style.height=(w.m/max*70)+"px";return el("div",{},String(w.m),bar,w.l)}))));
+ if(!S.logs.length)view.append(el("p",{className:"mut",textContent:"Pehla workout poora karo, yahan dikhega."}));
+ S.logs.slice(-15).reverse().forEach(l=>view.append(el("div",{className:"card"},`${l.name} · ${l.min} min`,el("p",{className:"mut",textContent:new Date(l.t).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"})}))))}};
+async function ask(){aiMsg="Plan ban raha hai…";aiPlan=null;render();const gym=isGym(),list=gym?GYM.concat("Dead bug","Glute bridge"):HOME;
+ try{const r=await sample.json(`Make one safe beginner ${gym?"gym":"home (no equipment)"} workout. Height ${S.p.h} cm, weight ${S.p.w} kg, ${S.p.g==="f"?"female":"male"}. User notes: ${note||"none"}. Respect any pain, limitation or time limit. Reply only JSON: {"name":string,${gym?'"sets":number,"reps":string,"cardio":minutes,':'"work":seconds,"rounds":number,'}"rest":seconds,"ex":[names]}. ex only from: ${list.join(", ")}.`,{cache:false});
+ const n=(v,a,b,d)=>Math.min(b,Math.max(a,Math.round(+v)||d)),ex=(r.ex||[]).filter(x=>list.includes(x)).slice(0,10);if(!ex.length)throw 0;
+ const base={name:String(r.name||"AI plan").slice(0,50),ex,rest:n(r.rest,10,120,gym?60:20)};
+ aiPlan=gym?{...base,gym:true,sets:n(r.sets,1,4,3),reps:String(r.reps||"10-12").slice(0,8),cardio:n(r.cardio,5,20,8)}:{...base,work:n(r.work,15,60,30),rounds:n(r.rounds,1,4,2)};aiMsg=""}
+ catch(e){aiMsg="Plan nahi ban paya. Thodi der me dobara try karo."}
+ if(tab==="ai"&&!run)render()}
+let ac,lock;
+function beep(){try{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=880;g.gain.value=.2;o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+.2)}catch(e){}}
+/* step: {n, s: seconds (0 = reps, user taps done), rest, label} */
+function start(r){try{ac=ac||new AudioContext();ac.resume()}catch(e){}
+ navigator.wakeLock?.request("screen").then(l=>lock=l).catch(()=>{});
+ const work=[];
+ if(r.gym)r.ex.forEach(n=>{if(CARDIO.includes(n))work.push({n,s:(r.cardio||8)*60,label:"Cardio",rest:false});else for(let k=1;k<=r.sets;k++)work.push({n,s:0,label:`Set ${k}/${r.sets} · ${r.reps} reps`})});
+ else for(let k=0;k<r.rounds;k++)r.ex.forEach(n=>work.push({n,s:r.work,label:"Karo!"}));
+ const steps=[{n:work[0].n,s:8,rest:true,label:"Tayyar ho jao"}];
+ work.forEach((w,i)=>{steps.push(w);if(work[i+1])steps.push({n:work[i+1].n,s:r.rest,rest:true,label:"Rest · agla:"})});
+ run={r,steps,i:0,end:Date.now()+8000,left:null,worked:0,all:work.length,t0:Date.now()};clearInterval(tick);tick=setInterval(update,200);render();scrollTo(0,0)}
+function next(done){const s=run.steps[run.i];if(!s.rest&&done)run.worked++;run.i++;if(run.i>=run.steps.length)return finish();run.end=Date.now()+run.steps[run.i].s*1000;run.left=null;beep();render()}
+function update(){if(!run||run.left!==null||!run.steps[run.i].s)return;const l=Math.ceil((run.end-Date.now())/1000);if(l<=0)return next(true);const t=$("#time");if(t)t.textContent=l}
+function stop(){clearInterval(tick);run=null;lock?.release().catch(()=>{})}
+function finish(){const{r,worked,all,t0}=run;stop();if(worked){S.logs.push({t:Date.now(),name:r.name,min:Math.max(1,Math.round(Math.min((Date.now()-t0)/60000,180)))});S.logs=S.logs.slice(-300);save()}tab="log";render()}
+function player(){const s=run.steps[run.i],p=run.left!==null,row=el("div",{className:"row"});
+ if(s.s)row.append(btn(p?"Resume":"Pause",()=>{if(p){run.end=Date.now()+run.left*1000;run.left=null}else run.left=Math.ceil((run.end-Date.now())/1000);render()},"go"),btn("Skip",()=>next(false)));
+ else row.append(btn("✓ Set ho gaya",()=>next(true),"go"),btn("Skip",()=>next(false)));
+ row.append(btn("Khatam",finish));
+ view.append(el("div",{id:"player",className:"card"+(s.rest?" rest":"")},el("p",{id:"phase",textContent:s.label}),el("h2",{textContent:s.n}),
+ s.s?el("div",{id:"time",textContent:p?run.left:Math.ceil((run.end-Date.now())/1000)}):"",demo(s.n),el("p",{className:"mut",textContent:`Step ${run.i+1}/${run.steps.length}`}),row))}
+function render(){view.replaceChildren();$("#modes").hidden=!!run;
+ $("#modes").replaceChildren(...[["gym","🏋️ Gym"],["home","🏠 Home"]].map(([k,t])=>{const b=btn(t,()=>{S.mode=k;open=null;save();render()});b.setAttribute("aria-pressed",S.mode===k);return b}));
+ run?player():V[tab]();$("#nav").hidden=!!run;
+ $("#nav").replaceChildren(...[["plan","Plan"],["guide","Form guide"],["mine","Routine"],["log","Progress"]].map(([k,t])=>{const b=btn(t,()=>{tab=k;open=null;render();scrollTo(0,0)});b.setAttribute("aria-current",k===tab);return b}))}
+render();requestAnimationFrame(anim);
+</script></body></html>
