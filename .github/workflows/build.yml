@@ -14,20 +14,20 @@ jobs:
       - run: npx capacitor-assets generate --android
       - run: npx cap sync android
       - run: sed -i "s/versionCode 1/versionCode ${{ github.run_number }}/" android/app/build.gradle
-      - run: cd android && chmod +x gradlew && ./gradlew bundleRelease
+      - run: cd android && chmod +x gradlew && ./gradlew bundleRelease assembleRelease
       - name: Sign
         env:
           KS: ${{ secrets.KEYSTORE_BASE64 }}
           PW: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
-          echo "$KS" | tr -d ' \r\n' | base64 -d > up.jks || true
+          echo "$KS" | tr -d ' \r\n' | base64 -d > up.jks
           PW=$(printf '%s' "$PW" | tr -d ' \r\n')
           export PW
-          SIZE=$(stat -c %s up.jks)
-          echo "File size: $SIZE (sahi: 2568)"
-          echo "Password length: ${#PW} (sahi: 24)"
-          if [ "$SIZE" != "2568" ]; then echo "::error::KEYSTORE_BASE64 galat hai"; exit 1; fi
-          if [ "${#PW}" != "24" ]; then echo "::error::KEYSTORE_PASSWORD galat hai"; exit 1; fi
           jarsigner -keystore up.jks -storepass:env PW -signedjar fitstart.aab android/app/build/outputs/bundle/release/app-release.aab upload
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/zipalign" -f 4 android/app/build/outputs/apk/release/app-release-unsigned.apk aligned.apk
+          "$BT/apksigner" sign --ks up.jks --ks-key-alias upload --ks-pass env:PW --out fitstart.apk aligned.apk
+      - uses: actions/upload-artifact@v4
+        with: {name: fitstart-apk, path: fitstart.apk}
       - uses: actions/upload-artifact@v4
         with: {name: fitstart-aab, path: fitstart.aab}
